@@ -33,8 +33,10 @@ body { color: var(--ink); font-family: var(--body); -webkit-font-smoothing: anti
 /* one typeface, light headlines */
 .ptitle, .cr-h, .cs-h, .about-title, .foot-name, .chain, .band-client, .band-n, .span-stats .n, .cta-link, .gate-name, .ms-head .cs-h {
   font-family: var(--chunk) !important; font-weight: 300 !important; text-transform: none !important; letter-spacing: -.045em !important; line-height: .98 !important; }
-.ptitle { font-size: clamp(2.6rem, 6vw, 5.4rem) !important; }
-.cr-h, .cs-h { font-size: clamp(2rem, 4.2vw, 3.6rem) !important; }
+/* one size for every page title and one for every section title, small enough that a title sits on one line;
+   only the longest wrap, and then into two even lines */
+.ptitle, .cv-h, .cv-h .en, .cv-h .ko, .about-title { font-size: clamp(1.65rem, 3.4vw, 3.1rem) !important; text-wrap: balance; }
+.cr-h, .cs-h, .cs-h .en, .cs-h .ko, .cr-h .en, .cr-h .ko { font-size: clamp(1.3rem, 2.3vw, 2.15rem) !important; line-height: 1.08 !important; text-wrap: balance; }
 html[lang="ko"] .ptitle, html[lang="ko"] .cr-h, html[lang="ko"] .cs-h, html[lang="ko"] .about-title,
 html[lang="ko"] .cr-h .ko, html[lang="ko"] .cs-h .ko { font-family: "Inter Tight", "Noto Sans KR", sans-serif !important; font-weight: 400 !important; letter-spacing: -.035em !important; word-break: keep-all; }
 .cr-kick, .cs-kick, .eyebrow, .cs-stamp, .mono, .tb-row dt { font-family: var(--chunk) !important; font-size: 11px !important; font-weight: 500 !important; letter-spacing: .14em !important; text-transform: uppercase; color: var(--ink-2) !important; }
