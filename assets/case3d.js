@@ -1,7 +1,8 @@
 // The home-page suitcase in WebGL: a rounded aluminium carry-on (55 × 40 × 23 cm proportions) with the
 // project stickers printed onto its faces. On load the front panel deepens into the case, the case turns
 // to a three-quarter view, the handle and wheels pop on and the stickers are pressed on one by one; then
-// it holds still. Clicking a sticker opens the same link as the hidden sticker list in the page.
+// it keeps turning slowly so every face comes round. Clicking a sticker opens the same link as the hidden
+// sticker list in the page.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -150,14 +151,16 @@ async function start() {
   fit();
 
   // final pose: three-quarter view showing the front and the right side, looking slightly down onto the lid
-  const END = { ry: -0.55, rx: 0.1 };
+  const END = { ry: -0.55, rx: 0.1 }, SPIN = 0.15;
   const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
   const back = t => { t = Math.min(1, Math.max(0, t)); const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
   function pose(t) {
     const deepen = ease(t / 0.9), turn = ease((t - 0.6) / 1.0);
     canvas.style.opacity = Math.min(1, t / 0.35);
     kase.scale.set(0.9 + 0.1 * deepen, 0.9 + 0.1 * deepen, 0.04 + 0.96 * deepen);
-    kase.rotation.set(END.rx * turn, END.ry * turn, 0);
+    // after the turn it eases into a slow spin (about 40 s a revolution)
+    const s = Math.max(0, t - 1.6), spin = SPIN * (s - 1.5 * (1 - Math.exp(-s / 1.5)));
+    kase.rotation.set(END.rx * turn, END.ry * turn - spin, 0);
     handle.scale.setScalar(Math.max(0.001, back((t - 1.35) / 0.4)));
     wheels.children.forEach((w, i) => w.scale.setScalar(Math.max(0.001, back((t - 1.45 - i * 0.05) / 0.35))));
   }
@@ -165,16 +168,23 @@ async function start() {
   const draw = () => renderer.render(scene, camera);
   if (reduce) { pose(9); draw(); }
   else {
-    const t0 = performance.now();
+    // the clock only runs while the case is on screen, so it picks up where it left off
+    let t = 0, last = performance.now(), visible = true, done = false;
     const END_T = 1.85 + stickers.length * 0.06 + 0.4;
+    new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
     (function tick(now) {
-      const t = (now - t0) / 1000;
-      pose(t);
-      if (t > 1.8) Object.keys(faces).forEach(k => { if (faces[k].list.length) paint(k, t); });
-      draw();
-      if (t < END_T) requestAnimationFrame(tick);
-      else { Object.keys(faces).forEach(k => paint(k, null)); draw(); }
-    })(t0);
+      const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      if (visible) {
+        t += dt;
+        pose(t);
+        if (!done) {
+          if (t < END_T) { if (t > 1.8) Object.keys(faces).forEach(k => { if (faces[k].list.length) paint(k, t); }); }
+          else { Object.keys(faces).forEach(k => paint(k, null)); done = true; }
+        }
+        draw();
+      }
+      requestAnimationFrame(tick);
+    })(last);
   }
   // refit whenever the canvas changes size (window resize, or the page appearing after the access gate)
   new ResizeObserver(() => { fit(); draw(); }).observe(canvas);
