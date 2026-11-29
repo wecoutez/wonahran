@@ -1,8 +1,7 @@
 // The home-page suitcase in WebGL: a rounded aluminium carry-on (55 × 40 × 23 cm proportions) with the
 // project stickers printed onto its faces. On load the front panel deepens into the case, the case turns
 // to a three-quarter view, the handle and wheels pop on and the stickers are pressed on one by one; then
-// it keeps turning slowly so every face comes round. Clicking a sticker opens the same link as the hidden
-// sticker list in the page.
+// it keeps turning slowly so every face comes round. It is a display only: nothing on it is clickable.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
@@ -19,12 +18,12 @@ const BASE = { front: 'face.webp', back: 'face-back.webp', right: 'side.webp', l
 
 const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
-// stickers come from the page's own links: position, width and tilt as % of their face
+// sticker layout comes from the page's hidden sticker list: position, width and tilt as % of their face
 const stickers = [];
 document.querySelectorAll('.stk-list [data-face]').forEach(group => {
-  group.querySelectorAll('a').forEach(a => {
+  group.querySelectorAll('.stk').forEach(a => {
     const st = a.style;
-    stickers.push({ face: group.dataset.face, href: a.getAttribute('href'), label: a.getAttribute('aria-label'),
+    stickers.push({ face: group.dataset.face,
       src: a.querySelector('img').getAttribute('src'),
       l: parseFloat(st.left) / 100, t: parseFloat(st.top) / 100, w: parseFloat(st.width) / 100,
       r: parseFloat(st.getPropertyValue('--r')) * Math.PI / 180 });
@@ -72,7 +71,6 @@ async function start() {
     tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
     faces[k] = { c, g: c.getContext('2d'), tex, list: stickers.filter(s => s.face === k) };
   }
-  let hot = null;
   function paint(k, now) {
     const f = faces[k], g = f.g, cw = f.c.width, ch = f.c.height;
     g.drawImage(bases[k], 0, 0, cw, ch);
@@ -91,7 +89,6 @@ async function start() {
       g.scale(sc, sc);
       g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 3; g.shadowOffsetY = 1.5;
       g.drawImage(s.img, -w / 2, -h / 2, w, h);
-      if (s === hot) { g.shadowColor = 'transparent'; g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.12; g.drawImage(s.img, -w / 2, -h / 2, w, h); }
       g.restore();
       s.box = { cx: s.l * cw + w / 2, cy: s.t * ch + h / 2, w, h, cw, ch };
     }
@@ -189,39 +186,6 @@ async function start() {
   // refit whenever the canvas changes size (window resize, or the page appearing after the access gate)
   new ResizeObserver(() => { fit(); draw(); }).observe(canvas);
 
-  // pointer: find the sticker under the cursor from the face and texture position that was hit
-  const ray = new THREE.Raycaster(), v = new THREE.Vector2();
-  const faceOf = ['right', 'left', 'top', 'bottom', 'front', 'back'];
-  function pick(e) {
-    const r = canvas.getBoundingClientRect();
-    v.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
-    ray.setFromCamera(v, camera);
-    const hit = ray.intersectObject(body)[0];
-    if (!hit) return null;
-    const k = faceOf[hit.face.materialIndex], f = faces[k];
-    const x = hit.uv.x * f.c.width, y = (1 - hit.uv.y) * f.c.height;
-    for (let i = f.list.length - 1; i >= 0; i--) {
-      const s = f.list[i], b = s.box;
-      if (!b) continue;
-      // undo the sticker's tilt, then test its rectangle
-      const dx = x - b.cx, dy = y - b.cy, c = Math.cos(-s.r), sn = Math.sin(-s.r);
-      const lx = dx * c - dy * sn, ly = dx * sn + dy * c;
-      if (Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2) return s;
-    }
-    return null;
-  }
-  canvas.addEventListener('pointermove', e => {
-    const s = pick(e);
-    if (s === hot) return;
-    const was = hot; hot = s;
-    canvas.classList.toggle('hot', !!s);
-    canvas.title = s ? s.label : '';
-    if (was) paint(was.face, null);
-    if (s) paint(s.face, null);
-    draw();
-  });
-  canvas.addEventListener('pointerleave', () => { if (!hot) return; const was = hot; hot = null; canvas.classList.remove('hot'); paint(was.face, null); draw(); });
-  canvas.addEventListener('click', e => { const s = pick(e); if (s) location.href = s.href; });
 }
 
 start().catch(fail);
