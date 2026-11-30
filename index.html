@@ -7,6 +7,7 @@
 if(!localStorage.getItem("aw_unlocked"))document.documentElement.className+=" gated";
 document.documentElement.lang=localStorage.getItem("aw_lang")||"en";
 try{if(!document.createElement("canvas").getContext("webgl2"))throw 0}catch(e){document.documentElement.className+=" no3d"}
+if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.className+=" anim";
 </script>
 <!-- lang-critical -->
 <style>
@@ -135,6 +136,40 @@ html.gated, html.gated body { overflow: hidden; }
     .ticket { grid-template-columns: auto 1fr; gap: 6px 14px; }
     .ticket .route { grid-column: 2; grid-row: 1; font-size: 15px; } .ticket .who { grid-column: 1 / -1; }
   }
+  /* ---------- motion ----------
+     html.anim: the visitor allows motion (hidden start states apply); html.go: the page is open (past the gate), play.
+     Hero: the headline rises word by word out of a mask, the bold line lands with a bounce and a yellow marker sweeps under it,
+     then the lede and the case follow. Further down, things rise into place as they scroll in. */
+  .w { display: inline-block; overflow: hidden; vertical-align: top; padding: 0 .04em .1em; margin: 0 -.04em -.1em; }
+  .w > i { display: inline-block; font-style: normal; }
+  html.anim .w > i { transform: translateY(110%) rotate(6deg); transform-origin: 0 100%; }
+  html.go .w > i { animation: wordUp .95s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(var(--d) * 65ms + var(--base, 150ms)); }
+  html.go .hero h1 b .w > i { animation-name: wordPop; animation-duration: 1.05s; }
+  @keyframes wordUp { from { transform: translateY(110%) rotate(6deg); } to { transform: none; } }
+  @keyframes wordPop { 0% { transform: translateY(110%) scale(.86) rotate(8deg); } 62% { transform: translateY(-9%) scale(1.04) rotate(-1deg); } 100% { transform: none; } }
+  .hero h1 b { background: linear-gradient(var(--yellow), var(--yellow)) 0 86% / 100% .26em no-repeat; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  html.anim .hero h1 b { background-size: 0 .26em; }
+  html.go .hero h1 b { animation: marker .9s cubic-bezier(.65,0,.35,1) 1.05s both; }
+  @keyframes marker { from { background-size: 0 .26em; } to { background-size: 100% .26em; } }
+  html.anim .hero .lede, html.anim .nav { opacity: 0; }
+  html.go .hero .lede { animation: rise .9s cubic-bezier(.16,1,.3,1) 1.15s both; }
+  html.go .nav { animation: drop .7s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  @keyframes drop { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+  html.go .hold .w > i { animation: none; }
+  /* scroll-ins */
+  html.anim .rv { opacity: 0; transform: translateY(34px); }
+  html.anim .rv.in { opacity: 1; transform: none; transition: opacity .8s ease-out, transform .9s cubic-bezier(.16,1,.3,1); transition-delay: calc(var(--d, 0) * 70ms); }
+  html.anim .ticket.rv { transform: translateX(-40px); }
+  html.anim .ticket.rv.in { transform: none; }
+  html.anim .tabs.rv button { opacity: 0; transform: translateY(14px) scale(.9); }
+  html.anim .tabs.rv.in button { opacity: 1; transform: none; transition: opacity .5s, transform .6s cubic-bezier(.3,1.5,.5,1), background .2s, color .2s, border-color .2s; transition-delay: calc(var(--d) * 60ms); }
+  html.anim .tabs.rv.in button:hover { transition-delay: 0s; }
+  html.anim .end .hello { opacity: 0; transform: scale(.6); }
+  html.anim .end.in .hello { opacity: 1; transform: none; transition: opacity .4s .55s, transform .7s cubic-bezier(.3,1.7,.5,1) .55s; }
+  /* switching tabs: the cards that stay deal back in */
+  .card.deal { animation: deal .6s cubic-bezier(.16,1,.3,1) both; animation-delay: calc(var(--k) * 45ms); }
+  @keyframes deal { from { opacity: 0; transform: translateY(24px) scale(.96); } to { opacity: 1; transform: none; } }
   html[lang="ko"] .hero h1, html[lang="ko"] .lede, html[lang="ko"] .end h2 { letter-spacing: -.03em; word-break: keep-all; }
 </style>
 </head>
@@ -171,12 +206,56 @@ html.gated, html.gated body { overflow: hidden; }
       co.querySelectorAll('.card').forEach(function (c) { var on = k === 'all' || c.dataset.cat.split(' ').indexOf(k) > -1; c.classList.toggle('off', !on); if (on) n++; });
       co.classList.toggle('off', !n);
     });
+    var k2 = 0;
+    document.querySelectorAll('.card:not(.off)').forEach(function (c) { c.classList.remove('deal'); void c.offsetWidth; c.style.setProperty('--k', Math.min(k2++, 12)); c.classList.add('deal'); });
   }
   tabs.forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.tab); }); });
 })();
 </script>
+<script>
+// motion: split headlines into masked words, then play once the page is open (the access gate may still be up)
+(function () {
+  var html = document.documentElement;
+  function split(el, base) {
+    var d = 0;
+    (function walk(node) {
+      [].slice.call(node.childNodes).forEach(function (n) {
+        if (n.nodeType === 3) {
+          var frag = document.createDocumentFragment();
+          n.textContent.split(/(\s+)/).forEach(function (part) {
+            if (!part) return;
+            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); return; }
+            var w = document.createElement('span'), i = document.createElement('i');
+            w.className = 'w'; i.textContent = part; i.style.setProperty('--d', d++);
+            if (base) i.style.setProperty('--base', base);
+            w.appendChild(i); frag.appendChild(w);
+          });
+          n.parentNode.replaceChild(frag, n);
+        } else if (n.nodeType === 1 && n.tagName !== 'BR') walk(n);
+      });
+    })(el);
+  }
+  // each language restarts the count, so whichever is shown plays from its first word
+  document.querySelectorAll('.hero h1 .en, .hero h1 .ko').forEach(function (el) { split(el); });
+  document.querySelectorAll('.work-h h2 .en, .work-h h2 .ko, .end h2 .en, .end h2 .ko').forEach(function (el) { split(el, '0ms'); });
+  if (!html.classList.contains('anim')) return;
+  // scroll-ins: headings, tabs, tickets and cards (cards stagger within their row)
+  var rv = [].slice.call(document.querySelectorAll('.work-h, .tabs, .ticket, .card, .end'));
+  rv.forEach(function (el) { el.classList.add('rv'); });
+  document.querySelectorAll('.tabs button').forEach(function (b, i) { b.style.setProperty('--d', i); });
+  document.querySelectorAll('.grid').forEach(function (g) { [].slice.call(g.children).forEach(function (c, i) { c.style.setProperty('--d', i % 4); }); });
+  // headings below the fold play their words when they scroll in, not on load
+  document.querySelectorAll('.work-h, .end').forEach(function (el) { el.classList.add('hold'); });
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); e.target.classList.remove('hold'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -12% 0px' });
+  function go() { html.classList.add('go'); rv.forEach(function (el) { io.observe(el); }); }
+  if (!html.classList.contains('gated')) go();
+  else new MutationObserver(function (m, o) { if (!html.classList.contains('gated')) { o.disconnect(); go(); } }).observe(html, { attributes: true, attributeFilter: ['class'] });
+})();
+</script>
 <script type="importmap">{"imports":{"three":"./assets/vendor/three.module.min.js"}}</script>
-<script type="module" src="assets/case3d.js?v=3"></script>
+<script type="module" src="assets/case3d.js?v=4"></script>
 <script src="assets/gate.js?v=2"></script>
 <script defer src="assets/site.js?v=23"></script>
 </body>

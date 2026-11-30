@@ -166,11 +166,15 @@ async function start() {
   if (reduce) { pose(9); draw(); }
   else {
     // the clock only runs while the case is on screen, so it picks up where it left off
-    let t = 0, last = performance.now(), visible = true, done = false;
+    let t = 0, last = performance.now(), visible = true, done = false, wait = 0.45;
     const END_T = 1.85 + stickers.length * 0.06 + 0.4;
     new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(canvas);
     (function tick(now) {
       const dt = Math.min(0.1, (now - last) / 1000); last = now;
+      // wait for the page to open (html.go, set once past the access gate), then come in just after the headline
+      const html = document.documentElement;
+      if (html.classList.contains('anim') && !html.classList.contains('go')) { canvas.style.opacity = 0; requestAnimationFrame(tick); return; }
+      if (wait > 0) { wait -= dt; canvas.style.opacity = 0; requestAnimationFrame(tick); return; }
       if (visible) {
         t += dt;
         pose(t);
